@@ -1,200 +1,761 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SPH | Maintenance Intelligence</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    * { box-sizing: border-box; }
-    body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-    :root { --orange:#f58236; --orange-dark:#e87518; --green:#16a34a; --ink:#111827; }
-    .donut {
-      background: conic-gradient(#16a34a 0 75.7%, #f59e0b 75.7% 89.2%, #ea580c 89.2% 100%);
-      position: relative;
-    }
-    .donut::after {
-      content:""; position:absolute; inset:11px; border-radius:9999px; background:white;
-    }
-    .bar { background:var(--orange); border-radius:5px 5px 0 0; }
-    .progress { height:6px; background:#f3f4f6; border-radius:99px; overflow:hidden; }
-    .progress > span { display:block; height:100%; background:var(--orange); border-radius:99px; }
-    .tab.active { border-color:#2563eb; background:#eff6ff; color:#111827; }
-    .tab { transition:all .15s ease; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPH / Maintenance Intelligence Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Sidebar Logic */
+        #sidebar { transition: width 0.3s ease-in-out, transform 0.3s ease-in-out; }
+        
+        /* Desktop: Collapsed State */
+        @media (min-width: 1024px) {
+            #sidebar.collapsed { width: 4.5rem !important; }
+            #sidebar.collapsed .sidebar-text { opacity: 0; width: 0; overflow: hidden; white-space: nowrap; }
+        }
+
+        .sidebar-text { transition: opacity 0.2s ease-in-out; opacity: 1; }
+
+        /* Mobile & Tablet: Hidden by default (Overlay Mode) */
+        @media (max-width: 1023px) {
+            #sidebar { position: fixed; top: 0; bottom: 0; left: 0; transform: translateX(-100%); width: 16rem !important; z-index: 50; }
+            #sidebar.mobile-open { transform: translateX(0); }
+            #sidebar.collapsed { width: 16rem !important; transform: translateX(-100%); }
+            #sidebar.collapsed.mobile-open { transform: translateX(0); }
+        }
+
+        .dropdown-icon.rotate-180 { transform: rotate(180deg); }
+        
+        /* Tabs Styling */
+        .tab-btn.active {
+            background-color: #ea580c;
+            color: #ffffff;
+            border-color: #ea580c;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Custom Scrollbar for Tabs (Mobile) */
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
 </head>
-<body class="bg-white text-gray-900">
-  <main class="mx-0 w-full max-w-none px-2 py-3 sm:px-3 lg:px-4">
-    <!-- Header -->
-    <header class="mb-3 flex items-start justify-between gap-3">
-      <div>
-        <div class="text-[13px] leading-5">
-          <span class="font-semibold text-gray-900">SPH</span>
-          <span class="text-gray-400">/</span>
-          <span class="text-gray-600">Maintenance Intelligence</span>
+<body class="text-slate-800 h-screen overflow-hidden flex bg-slate-50">
+
+    <!-- ================= SIDEBAR ================= -->
+    <aside id="sidebar" class="bg-slate-900 text-slate-300 w-64 flex-shrink-0 flex flex-col h-full z-30 shadow-xl lg:relative">
+        <!-- Header -->
+        <div class="h-16 flex items-center justify-between px-4 border-b border-slate-800">
+            <div class="flex items-center gap-3 overflow-hidden">
+                <div class="w-8 h-8 rounded-lg bg-orange-500 flex items-center justify-center flex-shrink-0 shadow-lg shadow-orange-500/30">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+                <span class="sidebar-text font-bold text-white text-lg tracking-wide whitespace-nowrap">SPH <span class="text-orange-500">Int.</span></span>
+            </div>
+
+            <!-- Toggle Desktop -->
+            <button id="toggleSidebarBtn" class="text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800 transition-colors ml-2 hidden lg:block">
+                <svg id="toggleIcon" class="w-5 h-5 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path>
+                </svg>
+            </button>
+
+            <!-- Close Mobile/Tablet -->
+            <button id="closeMobileSidebar" class="text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800 transition-colors lg:hidden">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
         </div>
-        <p class="mt-0.5 text-[9px] font-medium tracking-wide text-gray-500">PATIENT MONITOR - MEDICAL EQUIPMENT</p>
-      </div>
-      <div class="flex items-center gap-3 pt-1 text-[9px] text-gray-500">
-        <span class="flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-orange-500"></i>SIMULASI</span>
-        <span>Dashboard v1.0</span>
-      </div>
-    </header>
 
-    <!-- Filters -->
-    <section class="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-gray-200 px-3 py-2.5 text-[9px]">
-      <label class="flex items-center gap-2 text-gray-500">Periode
-        <select class="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[11px] text-gray-800 outline-none focus:border-blue-400">
-          <option>November 2026</option><option>Oktober 2026</option><option>September 2026</option>
-        </select>
-      </label>
-      <label class="flex items-center gap-2 text-gray-500">Unit
-        <select class="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[11px] text-gray-800 outline-none focus:border-blue-400">
-          <option>Semua Unit</option><option>ICU</option><option>IGD</option><option>Rawat Inap</option>
-        </select>
-      </label>
-      <span class="ml-auto text-gray-400">Data contoh - bukan data aktual SPH</span>
-    </section>
+        <!-- Nav -->
+        <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+            <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-slate-800 text-white font-medium group transition-colors">
+                <svg class="w-5 h-5 text-orange-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                <span class="sidebar-text whitespace-nowrap">Dashboard</span>
+            </a>
 
-    <!-- KPI cards -->
-    <section class="mb-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-      <article class="min-h-[90px] rounded-xl border border-gray-200 p-2.5">
-        <p class="text-[9px] text-gray-500">Availability</p>
-        <div class="text-[18px] font-bold leading-5">96,8%</div>
-        <p class="mb-2 text-[9px] text-gray-400">Target ≥ 98%</p>
-        <div class="progress"><span style="width:96.8%"></span></div>
-      </article>
-      <article class="min-h-[90px] rounded-xl border border-gray-200 p-2.5">
-        <p class="text-[9px] text-gray-500">Failure Frequency</p>
-        <div class="text-[18px] font-bold leading-5">12</div>
-        <p class="text-[9px] text-gray-400">Kejadian terkonfirmasi</p>
-        <p class="mt-2 text-[9px] text-gray-700">▼ 14% dari bulan lalu</p>
-      </article>
-      <article class="min-h-[90px] rounded-xl border border-gray-200 p-2.5">
-        <p class="text-[9px] text-gray-500">Downtime</p>
-        <div class="text-[18px] font-bold leading-5">46 <span class="text-[12px] font-semibold">jam</span></div>
-        <p class="text-[9px] text-gray-400">Akumulasi periode</p>
-        <p class="mt-2 text-[9px] text-gray-700">Target: tren menurun</p>
-      </article>
-      <article class="min-h-[90px] rounded-xl border border-gray-200 p-2.5">
-        <p class="text-[9px] text-gray-500">MTTR</p>
-        <div class="text-[18px] font-bold leading-5">4,2 <span class="text-[12px] font-semibold">jam</span></div>
-        <p class="text-[9px] text-gray-400">Rata-rata waktu perbaikan</p>
-        <p class="mt-2 text-[9px] text-gray-700">Target: tren menurun</p>
-      </article>
-      <article class="min-h-[90px] rounded-xl border border-gray-200 p-2.5">
-        <p class="text-[9px] text-gray-500">PM Compliance</p>
-        <div class="text-[18px] font-bold leading-5">88%</div>
-        <p class="mb-2 text-[9px] text-gray-400">Target ≥ 95%</p>
-        <div class="progress"><span style="width:88%"></span></div>
-      </article>
-      <article class="min-h-[90px] rounded-xl border border-gray-200 p-2.5">
-        <p class="text-[9px] text-gray-500">WO Completion</p>
-        <div class="text-[18px] font-bold leading-5">88%</div>
-        <p class="text-[9px] text-gray-400">22 dari 25 pekerjaan</p>
-        <p class="mt-2 text-[9px] text-gray-700">3 overdue - simulasi</p>
-      </article>
-      <article class="min-h-[90px] rounded-xl border border-gray-200 p-2.5">
-        <p class="text-[9px] text-gray-500">Pending Matters</p>
-        <div class="text-[18px] font-bold leading-5">7</div>
-        <p class="text-[9px] text-gray-400">WO belum selesai</p>
-        <p class="mt-2 text-[9px] text-gray-700">3 overdue - simulasi</p>
-      </article>
-      <article class="min-h-[90px] rounded-xl border border-gray-200 p-2.5">
-        <p class="text-[9px] text-gray-500">Aset Siap Pakai</p>
-        <div class="text-[18px] font-bold leading-5">28/37</div>
-        <p class="text-[9px] text-gray-400">Perlu validasi aset unik</p>
-        <div class="progress mt-2"><span style="width:75.7%"></span></div>
-      </article>
-    </section>
+            <div class="dropdown-group">
+                <button class="dropdown-toggle w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors group">
+                    <div class="flex items-center gap-3">
+                        <svg class="w-5 h-5 text-slate-400 group-hover:text-orange-500 flex-shrink-0 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                        <span class="sidebar-text whitespace-nowrap">Menu 1</span>
+                    </div>
+                    <svg class="dropdown-icon sidebar-text w-4 h-4 text-slate-500 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+                <div class="dropdown-menu hidden mt-1 space-y-1 pl-4">
+                    <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors"><span class="sidebar-text whitespace-nowrap">Sub Menu 1.1</span></a>
+                    <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors"><span class="sidebar-text whitespace-nowrap">Sub Menu 1.2</span></a>
+                </div>
+            </div>
 
-    <!-- Tabs -->
-    <nav class="mb-2.5 flex flex-wrap gap-1.5" aria-label="Navigasi dashboard">
-      <button class="tab active rounded-md border px-2 py-1 text-[10px] font-semibold" data-tab="Overview">Overview</button>
-      <button class="tab rounded-md border border-gray-200 px-2 py-1 text-[10px]" data-tab="Work Plan & WO">Work Plan &amp; WO</button>
-      <button class="tab rounded-md border border-gray-200 px-2 py-1 text-[10px]" data-tab="Reliability">Reliability</button>
-      <button class="tab rounded-md border border-gray-200 px-2 py-1 text-[10px]" data-tab="Pending">Pending</button>
-      <button class="tab rounded-md border border-gray-200 px-2 py-1 text-[10px]" data-tab="Komponen">Komponen</button>
-      <button class="tab rounded-md border border-gray-200 px-2 py-1 text-[10px]" data-tab="ML & RCM II">ML &amp; RCM II</button>
-    </nav>
+            <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/50 transition-colors group">
+                <svg class="w-5 h-5 text-slate-400 group-hover:text-orange-500 flex-shrink-0 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                <span class="sidebar-text whitespace-nowrap">Menu 2</span>
+            </a>
+        </nav>
 
-    <!-- Main dashboard panels -->
-    <section id="overview" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      <article class="min-h-[164px] rounded-xl border border-gray-200 p-2.5">
-        <h2 class="text-[11px] font-semibold">Status aset Patient Monitor</h2>
-        <p class="mt-0.5 text-[8px] text-gray-400">Ilustrasi status dari 37 baris inventaris</p>
-        <div class="mt-3 flex items-center gap-5">
-          <div class="donut flex h-[70px] w-[70px] shrink-0 items-center justify-center rounded-full">
-            <div class="relative z-10 text-center"><div class="text-[14px] font-bold leading-4">37</div><div class="text-[6px] text-gray-500">BARIS</div></div>
-          </div>
-          <ul class="space-y-1.5 text-[9px]">
-            <li><span class="mr-1 text-green-600">●</span>Siap digunakan 28</li>
-            <li><span class="mr-1 text-amber-500">●</span>Dalam perbaikan 5</li>
-            <li><span class="mr-1 text-red-500">●</span>Tidak siap 4</li>
-          </ul>
+        <div class="p-4 border-t border-slate-800">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center flex-shrink-0 text-sm font-bold text-white">AD</div>
+                <div class="sidebar-text overflow-hidden">
+                    <p class="text-sm font-medium text-white truncate">Admin User</p>
+                    <p class="text-xs text-slate-400 truncate">admin@sph.com</p>
+                </div>
+            </div>
         </div>
-      </article>
+    </aside>
 
-      <article class="min-h-[164px] rounded-xl border border-gray-200 p-2.5">
-        <h2 class="text-[11px] font-semibold">Rencana vs realisasi WO</h2>
-        <p class="mt-0.5 text-[8px] text-gray-400">Pekerjaan pemeliharaan per minggu</p>
-        <div class="mt-3 space-y-2.5 text-[9px]">
-          <div class="flex items-center gap-2"><span class="w-7 text-gray-600">M1</span><div class="progress flex-1"><span style="width:100%"></span></div><b class="w-7 text-right">6/6</b></div>
-          <div class="flex items-center gap-2"><span class="w-7 text-gray-600">M2</span><div class="progress flex-1"><span style="width:83.3%"></span></div><b class="w-7 text-right">5/6</b></div>
-          <div class="flex items-center gap-2"><span class="w-7 text-gray-600">M3</span><div class="progress flex-1"><span style="width:83.3%"></span></div><b class="w-7 text-right">5/6</b></div>
-          <div class="flex items-center gap-2"><span class="w-7 text-gray-600">M4</span><div class="progress flex-1"><span style="width:83.3%"></span></div><b class="w-7 text-right">5/6</b></div>
+    <!-- Overlay for Mobile/Tablet -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-20 hidden lg:hidden transition-opacity"></div>
+
+    <!-- ================= MAIN CONTENT ================= -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden relative w-full">
+        
+        <!-- Top Navbar -->
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-6 flex-shrink-0 z-10">
+            <div class="flex items-center gap-3 md:gap-4">
+                <button id="openMobileSidebar" class="lg:hidden text-slate-500 hover:text-slate-800 p-1">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                </button>
+                <div>
+                    <h1 class="text-base md:text-lg font-bold text-slate-700">SPH / Maintenance Intelligence</h1>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium">
+                <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-slate-800"></span> SIMULASI</span>
+                <span class="text-slate-300 hidden sm:inline">|</span>
+                <span class="hidden sm:inline">v1.2</span>
+            </div>
+        </header>
+
+        <!-- Scrollable Content (Max width ditarik lebar untuk TV) -->
+        <div class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 bg-slate-50">
+            <div class="max-w-screen-2xl mx-auto">
+                
+                <div class="mb-4">
+                    <p class="text-[10px] md:text-xs text-slate-500 font-medium tracking-wide uppercase">Patient Monitor - Medical Equipment</p>
+                </div>
+
+                <!-- Filters -->
+                <div class="bg-white border border-slate-200 rounded-xl p-3 md:p-4 flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 shadow-sm relative z-20">
+                    <div class="flex flex-col sm:flex-row w-full md:w-auto items-start sm:items-center gap-3 md:gap-4">
+                        <!-- Periode -->
+                        <div class="flex flex-col gap-1 w-full sm:w-auto">
+                            <label class="text-[10px] md:text-[11px] font-bold text-slate-500 uppercase tracking-wide">Periode</label>
+                            <div class="relative w-full sm:w-40">
+                                <select class="appearance-none bg-slate-50 border border-slate-200 rounded-lg py-2 pl-3 pr-8 text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-colors cursor-pointer w-full">
+                                    <option>Agustus 2026</option>
+                                    <option>September 2026</option>
+                                </select>
+                                <svg class="w-4 h-4 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+
+                        <!-- Unit -->
+                        <div class="flex flex-col gap-1 relative w-full sm:w-auto" id="unitDropdownContainer">
+                            <label class="text-[10px] md:text-[11px] font-bold text-slate-500 uppercase tracking-wide">Unit</label>
+                            <button id="unitDropdownBtn" class="appearance-none bg-slate-50 border border-slate-200 rounded-lg py-2 pl-3 pr-8 text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-colors cursor-pointer w-full sm:w-48 text-left flex justify-between items-center">
+                                <span id="selectedUnitText">Poliklinik</span>
+                                <svg class="w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            
+                            <!-- Dropdown Menu -->
+                            <div id="unitDropdownMenu" class="hidden absolute top-full left-0 mt-1 w-full sm:w-48 bg-slate-800 border border-slate-700 rounded-xl shadow-xl overflow-hidden z-50">
+                                <ul class="py-1 text-sm text-slate-300">
+                                    <li><button class="w-full text-left px-4 py-2.5 hover:bg-slate-700 hover:text-white transition-colors unit-option" data-value="Semua Unit">Semua Unit</button></li>
+                                    <li><button class="w-full text-left px-4 py-2.5 hover:bg-slate-700 hover:text-white transition-colors unit-option" data-value="ICU">ICU</button></li>
+                                    <li><button class="w-full text-left px-4 py-2.5 hover:bg-slate-700 hover:text-white transition-colors unit-option" data-value="IGD">IGD</button></li>
+                                    <li><button class="w-full text-left px-4 py-2.5 hover:bg-slate-700 hover:text-white transition-colors unit-option" data-value="OK">OK</button></li>
+                                    <li><button class="w-full text-left px-4 py-2.5 hover:bg-slate-700 hover:text-white transition-colors unit-option" data-value="Rawat Inap">Rawat Inap</button></li>
+                                    <li><button class="w-full text-left px-4 py-2.5 hover:bg-slate-700 hover:text-white transition-colors unit-option flex items-center gap-2 font-semibold" data-value="Poliklinik">
+                                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Poliklinik
+                                    </button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[10px] md:text-[11px] text-slate-400 w-full md:w-auto text-left md:text-right mt-2 md:mt-0">Data contoh - bukan data aktual SPH</p>
+                </div>
+
+                <!-- KPI Cards -->
+                <!-- Mobile: 1 col, Tablet: 2 col, Desktop: 4 col, TV/Ultra-wide (2xl): 8 col -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8 gap-3 md:gap-4 mb-6">
+                    <!-- Card 1 -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xs md:text-sm text-slate-500 font-medium mb-1">Availability</h3>
+                            <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-availability">96,8%</div>
+                            <p class="text-[10px] md:text-xs text-slate-500 mt-1">Target ≥ 98%</p>
+                        </div>
+                        <div class="flex items-center gap-1 text-[10px] md:text-[11px] text-red-500 mt-2">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"></path></svg>
+                            <span id="kpi-avail-trend">2,1% dari bulan lalu</span>
+                        </div>
+                    </div>
+                    <!-- Card 2 -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xs md:text-sm text-slate-500 font-medium mb-1">Failure Freq.</h3>
+                            <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-failure">12</div>
+                            <p class="text-[10px] md:text-xs text-slate-500 mt-1">Terkonfirmasi</p>
+                        </div>
+                        <div class="flex items-center gap-1 text-[10px] md:text-[11px] text-green-600 mt-2">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+                            <span id="kpi-fail-trend">14% dari bulan lalu</span>
+                        </div>
+                    </div>
+                    <!-- Card 3 -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xs md:text-sm text-slate-500 font-medium mb-1">Downtime</h3>
+                            <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-downtime">46 jam</div>
+                            <p class="text-[10px] md:text-xs text-slate-500 mt-1">Akumulasi</p>
+                        </div>
+                        <p class="text-[10px] md:text-xs text-slate-500 mt-2">Target: menurun</p>
+                    </div>
+                    <!-- Card 4 -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xs md:text-sm text-slate-500 font-medium mb-1">MTTR</h3>
+                            <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-mttr">4,2 jam</div>
+                            <p class="text-[10px] md:text-xs text-slate-500 mt-1">Waktu perbaikan</p>
+                        </div>
+                        <p class="text-[10px] md:text-xs text-slate-500 mt-2">Target: menurun</p>
+                    </div>
+                    <!-- Card 5 -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xs md:text-sm text-slate-500 font-medium mb-1">PM Compliance</h3>
+                            <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-pm">88%</div>
+                            <p class="text-[10px] md:text-xs text-slate-500 mt-1">Target ≥ 95%</p>
+                        </div>
+                        <p class="text-[10px] md:text-xs text-orange-500 mt-2 font-medium truncate" id="kpi-pm-note">Perlu peningkatan</p>
+                    </div>
+                    <!-- Card 6 -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xs md:text-sm text-slate-500 font-medium mb-1">WO Completion</h3>
+                            <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-wo">88%</div>
+                            <p class="text-[10px] md:text-xs text-slate-500 mt-1 truncate" id="kpi-wo-sub">22 dari 25</p>
+                        </div>
+                        <p class="text-[10px] md:text-xs text-orange-500 mt-2 font-medium truncate" id="kpi-wo-note">3 overdue - simulasi</p>
+                    </div>
+                    <!-- Card 7 -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xs md:text-sm text-slate-500 font-medium mb-1">Pending</h3>
+                            <div class="text-xl md:text-2xl font-bold text-slate-800 flex items-center gap-1" id="kpi-pending">7 <span class="text-xs font-normal text-slate-500">WO</span></div>
+                            <p class="text-[10px] md:text-xs text-slate-500 mt-1">Belum selesai</p>
+                        </div>
+                    </div>
+                    <!-- Card 8 -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xs md:text-sm text-slate-500 font-medium mb-1">Aset Siap</h3>
+                            <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-asset">28<span class="text-slate-400">/</span>37</div>
+                            <p class="text-[10px] md:text-xs text-slate-500 mt-1 truncate">Validasi unik</p>
+                        </div>
+                        <p class="text-[10px] md:text-xs text-slate-500 mt-2 truncate" id="kpi-asset-sub">75,7% dari aset</p>
+                    </div>
+                </div>
+
+                <!-- TABS NAVIGATION (Scrollable on Mobile) -->
+                <div class="flex overflow-x-auto hide-scrollbar border-b border-slate-200 mb-6 gap-2 pb-2">
+                    <button class="tab-btn active px-4 py-2 text-sm font-semibold bg-white border border-slate-200 rounded-lg shadow-sm whitespace-nowrap transition-colors" data-target="tab-overview">Overview</button>
+                    <button class="tab-btn px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 bg-white border border-slate-200 rounded-lg transition-colors whitespace-nowrap" data-target="tab-workplan">Work Plan & WO</button>
+                    <button class="tab-btn px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 bg-white border border-slate-200 rounded-lg transition-colors whitespace-nowrap" data-target="tab-reliability">Reliability</button>
+                    <button class="tab-btn px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 bg-white border border-slate-200 rounded-lg transition-colors whitespace-nowrap" data-target="tab-pending">Pending</button>
+                    <button class="tab-btn px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 bg-white border border-slate-200 rounded-lg transition-colors whitespace-nowrap" data-target="tab-komponen">Komponen</button>
+                    <button class="tab-btn px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 bg-white border border-slate-200 rounded-lg transition-colors whitespace-nowrap" data-target="tab-ml">ML & RCM II</button>
+                </div>
+
+                <!-- ================= TAB CONTENTS ================= -->
+                
+                <!-- 1. OVERVIEW -->
+                <div id="tab-overview" class="tab-content active">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 md:gap-6">
+                        <!-- Donut Chart -->
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm">
+                            <h2 class="text-sm md:text-base font-bold text-slate-800 mb-1">Status Aset</h2>
+                            <p class="text-[10px] md:text-xs text-slate-500 mb-6">Ilustrasi dari 37 inventaris</p>
+                            <div class="flex flex-col sm:flex-row items-center sm:items-start gap-6 md:gap-8">
+                                <div class="relative w-28 h-28 md:w-32 md:h-32 flex-shrink-0">
+                                    <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                                        <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#f97316" stroke-width="4"></circle>
+                                        <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#ef4444" stroke-width="4" stroke-dasharray="11 89" stroke-dashoffset="-89"></circle>
+                                        <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#22c55e" stroke-width="4" stroke-dasharray="76 24" stroke-dashoffset="0"></circle>
+                                    </svg>
+                                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                        <span class="text-lg md:text-xl font-bold text-slate-800">37</span>
+                                        <span class="text-[9px] md:text-[10px] text-slate-500 font-medium uppercase">Aset</span>
+                                    </div>
+                                </div>
+                                <div class="space-y-3 text-xs md:text-sm w-full sm:w-auto">
+                                    <div class="flex justify-between sm:justify-start items-center gap-2"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-green-500"></span>Siap</span> <strong>28</strong></div>
+                                    <div class="flex justify-between sm:justify-start items-center gap-2"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Perbaikan</span> <strong>5</strong></div>
+                                    <div class="flex justify-between sm:justify-start items-center gap-2"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Tidak siap</span> <strong>4</strong></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Bar Chart -->
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm">
+                            <h2 class="text-sm md:text-base font-bold text-slate-800 mb-1">Tren Gangguan</h2>
+                            <p class="text-[10px] md:text-xs text-slate-500 mb-6">Kejadian per bulan - simulasi</p>
+                            <div class="flex items-end justify-between h-32 md:h-40 gap-1 md:gap-4 px-2">
+                                <div class="flex flex-col items-center w-full group"><div class="w-full bg-orange-400 rounded-t-sm h-[60%] group-hover:bg-orange-500 transition-colors"></div><span class="text-[10px] md:text-[11px] text-slate-500 mt-2">Jun</span></div>
+                                <div class="flex flex-col items-center w-full group"><div class="w-full bg-orange-400 rounded-t-sm h-[75%] group-hover:bg-orange-500 transition-colors"></div><span class="text-[10px] md:text-[11px] text-slate-500 mt-2">Jul</span></div>
+                                <div class="flex flex-col items-center w-full group"><div class="w-full bg-orange-400 rounded-t-sm h-[65%] group-hover:bg-orange-500 transition-colors"></div><span class="text-[10px] md:text-[11px] text-slate-500 mt-2">Agu</span></div>
+                                <div class="flex flex-col items-center w-full group"><div class="w-full bg-orange-400 rounded-t-sm h-[85%] group-hover:bg-orange-500 transition-colors"></div><span class="text-[10px] md:text-[11px] text-slate-500 mt-2">Sep</span></div>
+                                <div class="flex flex-col items-center w-full group"><div class="w-full bg-orange-400 rounded-t-sm h-[100%] group-hover:bg-orange-500 transition-colors"></div><span class="text-[10px] md:text-[11px] text-slate-500 mt-2">Okt</span></div>
+                                <div class="flex flex-col items-center w-full group"><div class="w-full bg-orange-400 rounded-t-sm h-[80%] group-hover:bg-orange-500 transition-colors"></div><span class="text-[10px] md:text-[11px] text-slate-500 mt-2">Nov</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. WORK PLAN & WO -->
+                <div id="tab-workplan" class="tab-content">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+                        <!-- List WO -->
+                        <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
+                            <div class="p-4 md:p-5 border-b border-slate-200 bg-slate-50">
+                                <h3 class="font-bold text-sm md:text-base text-slate-800">Work Order Performance</h3>
+                                <div class="text-xl md:text-2xl font-bold text-slate-800 mt-1" id="wo-perf-total">22 / 25</div>
+                                <p class="text-[10px] md:text-xs text-slate-500" id="wo-perf-sub">WO selesai · 88%</p>
+                            </div>
+                            <div class="divide-y divide-slate-100 flex-1" id="wo-list-container">
+                                <!-- JS injected -->
+                            </div>
+                        </div>
+
+                        <!-- Rencana vs Realisasi -->
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <p class="text-xs md:text-sm font-medium text-slate-800 mb-6">Rencana dan realisasi pekerjaan.</p>
+                                <div class="flex items-end justify-around h-40 md:h-48 gap-2 border-b border-slate-200 pb-2">
+                                    <!-- M1 -->
+                                    <div class="flex flex-col items-center gap-1 w-full relative">
+                                        <div class="flex items-end gap-1 justify-center w-full">
+                                            <div class="w-6 md:w-8 bg-blue-600 rounded-t-sm h-32 relative group"><span class="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] md:text-xs font-bold text-slate-600 opacity-0 group-hover:opacity-100">6</span></div>
+                                            <div class="w-6 md:w-8 bg-green-600 rounded-t-sm h-32 relative group"><span class="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] md:text-xs font-bold text-slate-600 opacity-0 group-hover:opacity-100">6</span></div>
+                                        </div>
+                                        <span class="text-[10px] md:text-xs text-slate-500 mt-2">M1</span>
+                                    </div>
+                                    <!-- M2 -->
+                                    <div class="flex flex-col items-center gap-1 w-full relative">
+                                        <div class="flex items-end gap-1 justify-center w-full">
+                                            <div class="w-6 md:w-8 bg-blue-600 rounded-t-sm h-32 relative group"><span class="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] md:text-xs font-bold text-slate-600 opacity-0 group-hover:opacity-100">6</span></div>
+                                            <div class="w-6 md:w-8 bg-green-600 rounded-t-sm h-[106px] relative group"><span class="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] md:text-xs font-bold text-slate-600 opacity-0 group-hover:opacity-100">5</span></div>
+                                        </div>
+                                        <span class="text-[10px] md:text-xs text-slate-500 mt-2">M2</span>
+                                    </div>
+                                    <!-- M3 -->
+                                    <div class="flex flex-col items-center gap-1 w-full relative">
+                                        <div class="flex items-end gap-1 justify-center w-full">
+                                            <div class="w-6 md:w-8 bg-blue-600 rounded-t-sm h-32 relative group"><span class="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] md:text-xs font-bold text-slate-600 opacity-0 group-hover:opacity-100">6</span></div>
+                                            <div class="w-6 md:w-8 bg-green-600 rounded-t-sm h-[106px] relative group"><span class="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] md:text-xs font-bold text-slate-600 opacity-0 group-hover:opacity-100">5</span></div>
+                                        </div>
+                                        <span class="text-[10px] md:text-xs text-slate-500 mt-2">M3</span>
+                                    </div>
+                                    <!-- M4 -->
+                                    <div class="flex flex-col items-center gap-1 w-full relative">
+                                        <div class="flex items-end gap-1 justify-center w-full">
+                                            <div class="w-6 md:w-8 bg-blue-600 rounded-t-sm h-36 relative group"><span class="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] md:text-xs font-bold text-slate-600 opacity-0 group-hover:opacity-100">7</span></div>
+                                            <div class="w-6 md:w-8 bg-green-600 rounded-t-sm h-32 relative group"><span class="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] md:text-xs font-bold text-slate-600 opacity-0 group-hover:opacity-100">6</span></div>
+                                        </div>
+                                        <span class="text-[10px] md:text-xs text-slate-500 mt-2">M4</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex justify-center gap-6 mt-4 text-[10px] md:text-xs font-medium text-slate-600">
+                                <div class="flex items-center gap-2"><span class="w-3 h-3 bg-blue-600 rounded-sm"></span> Rencana</div>
+                                <div class="flex items-center gap-2"><span class="w-3 h-3 bg-green-600 rounded-sm"></span> Realisasi</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. RELIABILITY -->
+                <div id="tab-reliability" class="tab-content">
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm">
+                            <h3 class="text-[10px] md:text-sm text-slate-500 font-medium mb-1">Availability</h3>
+                            <div class="text-xl md:text-3xl font-bold text-slate-800" id="rel-avail">96,8%</div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm">
+                            <h3 class="text-[10px] md:text-sm text-slate-500 font-medium mb-1">MTBF</h3>
+                            <div class="text-xl md:text-3xl font-bold text-slate-800" id="rel-mtbf">720</div>
+                            <p class="text-[9px] md:text-xs text-slate-400 mt-1">Jam</p>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm">
+                            <h3 class="text-[10px] md:text-sm text-slate-500 font-medium mb-1">MTTR</h3>
+                            <div class="text-xl md:text-3xl font-bold text-slate-800" id="rel-mttr">4,2</div>
+                            <p class="text-[9px] md:text-xs text-slate-400 mt-1">Jam</p>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm">
+                            <h3 class="text-[10px] md:text-sm text-slate-500 font-medium mb-1">Downtime</h3>
+                            <div class="text-xl md:text-3xl font-bold text-slate-800" id="rel-downtime">46</div>
+                            <p class="text-[9px] md:text-xs text-slate-400 mt-1">Jam</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm">
+                        <h2 class="text-sm md:text-base font-bold text-slate-800 mb-1">Reliability Trend</h2>
+                        <p class="text-[10px] md:text-xs text-slate-500 mb-6">Contoh tren availability.</p>
+                        <div class="relative h-40 md:h-48 w-full">
+                            <svg class="w-full h-full" viewBox="0 0 500 150" preserveAspectRatio="none">
+                                <line x1="0" y1="20" x2="500" y2="20" stroke="#e2e8f0" stroke-dasharray="4" stroke-width="1"></line>
+                                <line x1="0" y1="75" x2="500" y2="75" stroke="#e2e8f0" stroke-dasharray="4" stroke-width="1"></line>
+                                <line x1="0" y1="130" x2="500" y2="130" stroke="#e2e8f0" stroke-dasharray="4" stroke-width="1"></line>
+                                <path d="M 20,120 L 110,85 L 200,70 L 290,60 L 380,30 L 470,35" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+                                <circle cx="20" cy="120" r="3" fill="#2563eb" />
+                                <circle cx="110" cy="85" r="3" fill="#2563eb" />
+                                <circle cx="200" cy="70" r="3" fill="#2563eb" />
+                                <circle cx="290" cy="60" r="3" fill="#2563eb" />
+                                <circle cx="380" cy="30" r="3" fill="#2563eb" />
+                                <circle cx="470" cy="35" r="3" fill="#2563eb" />
+                            </svg>
+                            <div class="absolute left-0 top-0 h-full flex flex-col justify-between text-[9px] md:text-[10px] text-slate-400 -ml-4 py-1">
+                                <span>98%</span><span>96%</span><span>94%</span><span>92%</span>
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-[9px] md:text-[11px] text-slate-500 mt-2 px-2">
+                            <span>Jun</span><span>Jul</span><span>Agu</span><span>Sep</span><span>Okt</span><span>Nov</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. PENDING -->
+                <div id="tab-pending" class="tab-content max-w-3xl">
+                    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                        <div class="p-4 md:p-5 border-b border-slate-200 bg-slate-50">
+                            <h3 class="font-bold text-sm md:text-base text-slate-800">Pending Matters</h3>
+                            <div class="text-xl md:text-2xl font-bold text-orange-500 mt-1" id="pending-total">7 pekerjaan</div>
+                            <p class="text-[10px] md:text-xs text-slate-500">WO belum selesai</p>
+                        </div>
+                        <div class="divide-y divide-slate-100" id="pending-list-container">
+                            <!-- JS injected -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. KOMPONEN -->
+                <div id="tab-komponen" class="tab-content max-w-4xl">
+                    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                        <div class="p-4 md:p-5 border-b border-slate-200 bg-slate-50">
+                            <h3 class="font-bold text-sm md:text-base text-slate-800">Accessory & Spare Part</h3>
+                        </div>
+                        <div class="divide-y divide-slate-100" id="komponen-list-container">
+                            <!-- JS injected -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. ML & RCM II -->
+                <div id="tab-ml" class="tab-content max-w-5xl">
+                    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                        <div class="p-4 md:p-5 border-b border-slate-200 bg-slate-50">
+                            <h3 class="font-bold text-sm md:text-base text-slate-800">ML Prediction & RCM II</h3>
+                            <span class="inline-block mt-2 px-2.5 py-1 text-[10px] md:text-[11px] font-medium bg-orange-50 text-orange-600 border border-orange-100 rounded-full">Simulasi konsep</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse min-w-[500px]">
+                                <thead>
+                                    <tr class="bg-white border-b border-slate-100">
+                                        <th class="p-3 md:p-4 text-[10px] md:text-xs font-semibold text-slate-600 uppercase tracking-wider">Equipment</th>
+                                        <th class="p-3 md:p-4 text-[10px] md:text-xs font-semibold text-slate-600 uppercase tracking-wider">Risiko</th>
+                                        <th class="p-3 md:p-4 text-[10px] md:text-xs font-semibold text-slate-600 uppercase tracking-wider">Rekomendasi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100" id="ml-list-container">
+                                    <!-- JS injected -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="p-3 md:p-4 bg-slate-50 border-t border-slate-200 text-[10px] md:text-xs text-slate-500">
+                            Belum merupakan hasil prediksi model ML terlatih atau analisis RCM II aktual.
+                        </div>
+                    </div>
+                </div>
+
+            </div>
         </div>
-        <p class="mt-2 text-[8px] text-gray-400">22 selesai dari 25 pekerjaan terjadwal</p>
-      </article>
+    </main>
 
-      <article class="min-h-[200px] rounded-xl border border-gray-200 p-2.5">
-        <h2 class="text-[11px] font-semibold">Tren frekuensi gangguan</h2>
-        <p class="mt-0.5 text-[8px] text-gray-400">Jumlah kejadian per bulan - simulasi</p>
-        <div class="mt-2 flex h-[105px] items-end gap-1.5 border-b border-gray-100 px-1">
-          <div class="bar h-[64px] flex-1"></div><div class="bar h-[65px] flex-1"></div><div class="bar h-[65px] flex-1"></div><div class="bar h-[57px] flex-1"></div><div class="bar h-[64px] flex-1"></div><div class="bar h-[61px] flex-1"></div>
-        </div>
-        <div class="mt-1 flex justify-between px-1 text-[8px] text-gray-400"><span>Jun</span><span>Jul</span><span>Agu</span><span>Sep</span><span>Okt</span><span>Nov</span></div>
-      </article>
+    <!-- ================= SCRIPT ================= -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            
+            // ==========================================
+            // 1. DATA SIMULASI
+            // ==========================================
+            const mockData = {
+                "Semua Unit": {
+                    kpi: { avail: "97.2%", availTrend: "1.2%", fail: "35", failTrend: "10%", downtime: "120 jam", mttr: "4.5 jam", pm: "90%", pmNote: "Baik", wo: "90%", woSub: "45 dari 50", woNote: "2 overdue", pending: "10", asset: "80/95", assetSub: "84,2% dari aset" },
+                    woList: [ { id: "WO-011", desc: "Perbaikan SpO2 (Rawat Inap)", status: "Progress" }, { id: "WO-012", desc: "Kalibrasi Ventilator (ICU)", status: "Open" } ],
+                    pending: { total: 10, items: [ { label: "WO belum selesai", value: 5 }, { label: "PM overdue", value: 3 }, { label: "Menunggu spare part", value: 2 } ] },
+                    komponen: [ { name: "ECG Cable", stock: 20, min: 10, status: "Aman" }, { name: "SpO2 Sensor", stock: 8, min: 15, status: "Reorder" } ],
+                    ml: [ { equip: "PM-ALL-001", risk: "Medium", rec: "Evaluasi" }, { equip: "PM-ALL-002", risk: "Low", rec: "Monitoring" } ]
+                },
+                "ICU": {
+                    kpi: { avail: "99.1%", availTrend: "0.5%", fail: "3", failTrend: "2%", downtime: "12 jam", mttr: "2.1 jam", pm: "98%", pmNote: "Sangat Baik", wo: "95%", woSub: "19 dari 20", woNote: "1 overdue", pending: "2", asset: "14/15", assetSub: "93,3% dari aset" },
+                    woList: [ { id: "WO-101", desc: "Perbaikan Modul NIBP", status: "Open" }, { id: "WO-102", desc: "Preventive Ventilator", status: "Progress" } ],
+                    pending: { total: 2, items: [ { label: "WO belum selesai", value: 1 }, { label: "Menunggu vendor", value: 1 } ] },
+                    komponen: [ { name: "ECG Cable", stock: 12, min: 5, status: "Aman" }, { name: "SpO2 Sensor", stock: 10, min: 5, status: "Aman" } ],
+                    ml: [ { equip: "PM-ICU-001", risk: "High", rec: "Inspeksi" }, { equip: "PM-ICU-002", risk: "Low", rec: "Monitoring" } ]
+                },
+                "IGD": {
+                    kpi: { avail: "95.5%", availTrend: "3.1%", fail: "8", failTrend: "15%", downtime: "24 jam", mttr: "3.8 jam", pm: "85%", pmNote: "Perlu peningkatan", wo: "80%", woSub: "8 dari 10", woNote: "2 overdue", pending: "4", asset: "10/12", assetSub: "83,3% dari aset" },
+                    woList: [ { id: "WO-201", desc: "Perbaikan Baterai", status: "Progress" }, { id: "WO-202", desc: "Ganti Kabel ECG", status: "Overdue" } ],
+                    pending: { total: 4, items: [ { label: "WO belum selesai", value: 2 }, { label: "PM overdue", value: 2 } ] },
+                    komponen: [ { name: "NIBP Cuff", stock: 3, min: 5, status: "Reorder" }, { name: "Battery Pack", stock: 4, min: 3, status: "Aman" } ],
+                    ml: [ { equip: "PM-IGD-003", risk: "Medium", rec: "Evaluasi" }, { equip: "PM-IGD-004", risk: "High", rec: "Inspeksi" } ]
+                },
+                "OK": {
+                    kpi: { avail: "98.0%", availTrend: "1.0%", fail: "5", failTrend: "5%", downtime: "18 jam", mttr: "3.2 jam", pm: "92%", pmNote: "Baik", wo: "88%", woSub: "7 dari 8", woNote: "1 overdue", pending: "3", asset: "12/14", assetSub: "85,7% dari aset" },
+                    woList: [ { id: "WO-301", desc: "Pemeriksaan Modul SpO2", status: "Open" }, { id: "WO-302", desc: "Kalibrasi NIBP", status: "Progress" } ],
+                    pending: { total: 3, items: [ { label: "WO belum selesai", value: 1 }, { label: "Menunggu spare part", value: 2 } ] },
+                    komponen: [ { name: "SpO2 Sensor", stock: 2, min: 4, status: "Reorder" }, { name: "NIBP Hose", stock: 6, min: 4, status: "Aman" } ],
+                    ml: [ { equip: "PM-OK-002", risk: "Medium", rec: "Pemeriksaan" } ]
+                },
+                "Rawat Inap": {
+                    kpi: { avail: "94.2%", availTrend: "2.5%", fail: "15", failTrend: "20%", downtime: "60 jam", mttr: "5.5 jam", pm: "80%", pmNote: "Perlu peningkatan", wo: "75%", woSub: "15 dari 20", woNote: "5 overdue", pending: "6", asset: "20/28", assetSub: "71,4% dari aset" },
+                    woList: [ { id: "WO-401", desc: "Perbaikan Baterai Monitor", status: "Overdue" }, { id: "WO-402", desc: "Pemeriksaan Rutin", status: "Progress" } ],
+                    pending: { total: 6, items: [ { label: "WO belum selesai", value: 3 }, { label: "PM overdue", value: 2 }, { label: "Menunggu vendor", value: 1 } ] },
+                    komponen: [ { name: "Battery Pack", stock: 1, min: 5, status: "Reorder" }, { name: "ECG Cable", stock: 8, min: 5, status: "Aman" } ],
+                    ml: [ { equip: "PM-RI-005", risk: "High", rec: "Inspeksi" }, { equip: "PM-RI-006", risk: "High", rec: "Evaluasi" } ]
+                },
+                "Poliklinik": {
+                    kpi: { avail: "96.8%", availTrend: "2.1%", fail: "12", failTrend: "14%", downtime: "46 jam", mttr: "4.2 jam", pm: "88%", pmNote: "Perlu peningkatan", wo: "88%", woSub: "22 dari 25", woNote: "3 overdue", pending: "7", asset: "28/37", assetSub: "75,7% dari aset" },
+                    woList: [ { id: "WO-001", desc: "Perbaikan SpO₂", status: "Open" }, { id: "WO-002", desc: "Perbaikan NIBP", status: "Progress" }, { id: "WO-003", desc: "Pemeriksaan ECG", status: "Progress" }, { id: "WO-004", desc: "Preventive Maintenance", status: "Overdue" } ],
+                    pending: { total: 7, items: [ { label: "WO belum selesai", value: 3 }, { label: "PM overdue", value: 2 }, { label: "Menunggu spare part", value: 1 }, { label: "Menunggu vendor", value: 1 } ] },
+                    komponen: [ { name: "ECG Cable", stock: 8, min: 3, status: "Aman" }, { name: "NIBP Cuff", stock: 5, min: 3, status: "Aman" }, { name: "SpO₂ Sensor", stock: 3, min: 5, status: "Reorder" }, { name: "NIBP Hose", stock: 2, min: 4, status: "Reorder" }, { name: "Battery Pack", stock: 4, min: 2, status: "Aman" } ],
+                    ml: [ { equip: "PM-ICU-001", risk: "High", rec: "Inspeksi" }, { equip: "PM-IGD-003", risk: "Medium", rec: "Evaluasi" }, { equip: "PM-OK-002", risk: "Medium", rec: "Pemeriksaan" } ]
+                }
+            };
 
-      <article class="min-h-[200px] rounded-xl border border-gray-200 p-2.5">
-        <h2 class="text-[11px] font-semibold">Gangguan berdasarkan komponen</h2>
-        <p class="mt-0.5 text-[8px] text-gray-400">Distribusi laporan simulasi</p>
-        <div class="mt-3 space-y-2.5 text-[9px]">
-          <div><div class="mb-1 flex justify-between"><span>ECG</span><b>4</b></div><div class="progress"><span style="width:100%"></span></div></div>
-          <div><div class="mb-1 flex justify-between"><span>NIBP</span><b>3</b></div><div class="progress"><span style="width:75%"></span></div></div>
-          <div><div class="mb-1 flex justify-between"><span>SpO₂</span><b>2</b></div><div class="progress"><span style="width:50%"></span></div></div>
-          <div><div class="mb-1 flex justify-between"><span>Power / baterai</span><b>2</b></div><div class="progress"><span style="width:50%"></span></div></div>
-          <div><div class="mb-1 flex justify-between"><span>Lainnya</span><b>1</b></div><div class="progress"><span style="width:25%"></span></div></div>
-        </div>
-      </article>
-    </section>
+            // ==========================================
+            // 2. LOGIKA CUSTOM DROPDOWN UNIT
+            // ==========================================
+            const unitBtn = document.getElementById('unitDropdownBtn');
+            const unitMenu = document.getElementById('unitDropdownMenu');
+            const unitText = document.getElementById('selectedUnitText');
+            const unitOptions = document.querySelectorAll('.unit-option');
+            const unitContainer = document.getElementById('unitDropdownContainer');
 
-    <!-- Footer / lower panel -->
-    <section class="mt-2 rounded-xl border border-gray-200 p-2.5">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="text-[10px] font-semibold">SPH Maintenance Management</h2>
-        <button id="resetBtn" class="rounded-lg border border-gray-200 px-2 py-1 text-[9px] text-gray-700 hover:bg-gray-50">Reset tampilan</button>
-      </div>
-      <p id="tabMessage" class="mt-2 text-[9px] text-gray-500">Overview dashboard - data contoh untuk simulasi tampilan.</p>
-    </section>
-  </main>
+            unitBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                unitMenu.classList.toggle('hidden');
+            });
 
-  <script>
-    const tabs = document.querySelectorAll('.tab');
-    const message = document.getElementById('tabMessage');
-    tabs.forEach(tab => tab.addEventListener('click', () => {
-      tabs.forEach(item => item.classList.remove('active'));
-      tab.classList.add('active');
-      message.textContent = tab.dataset.tab === 'Overview'
-        ? 'Overview dashboard - data contoh untuk simulasi tampilan.'
-        : 'Menu ' + tab.dataset.tab + ' dipilih. Bagian ini masih berupa tampilan demo HTML tanpa backend.';
-    }));
-    document.getElementById('resetBtn').addEventListener('click', () => {
-      tabs.forEach(item => item.classList.toggle('active', item.dataset.tab === 'Overview'));
-      message.textContent = 'Overview dashboard - data contoh untuk simulasi tampilan.';
-      document.querySelectorAll('select').forEach(select => select.selectedIndex = 0);
-    });
-  </script>
+            unitOptions.forEach(opt => {
+                opt.addEventListener('click', () => {
+                    const val = opt.getAttribute('data-value');
+                    unitText.textContent = val;
+                    unitMenu.classList.add('hidden');
+                    
+                    unitOptions.forEach(o => {
+                        o.classList.remove('font-semibold');
+                        const svg = o.querySelector('svg');
+                        if(svg) svg.remove();
+                    });
+                    opt.classList.add('font-semibold');
+                    opt.insertAdjacentHTML('afterbegin', '<svg class="w-4 h-4 text-white inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>');
+
+                    renderData(val);
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!unitContainer.contains(e.target)) {
+                    unitMenu.classList.add('hidden');
+                }
+            });
+
+            // ==========================================
+            // 3. FUNGSI RENDER DATA
+            // ==========================================
+            function renderData(unitName) {
+                const data = mockData[unitName];
+                if (!data) return;
+
+                // KPI Cards
+                document.getElementById('kpi-availability').textContent = data.kpi.avail;
+                document.getElementById('kpi-avail-trend').textContent = data.kpi.availTrend + " dari bulan lalu";
+                document.getElementById('kpi-failure').textContent = data.kpi.fail;
+                document.getElementById('kpi-fail-trend').textContent = data.kpi.failTrend + " dari bulan lalu";
+                document.getElementById('kpi-downtime').textContent = data.kpi.downtime;
+                document.getElementById('kpi-mttr').textContent = data.kpi.mttr;
+                document.getElementById('kpi-pm').textContent = data.kpi.pm;
+                document.getElementById('kpi-pm-note').textContent = data.kpi.pmNote;
+                document.getElementById('kpi-wo').textContent = data.kpi.wo;
+                document.getElementById('kpi-wo-sub').textContent = data.kpi.woSub + ' pekerjaan';
+                document.getElementById('kpi-wo-note').textContent = data.kpi.woNote;
+                document.getElementById('kpi-pending').innerHTML = `${data.kpi.pending} <span class="text-xs font-normal text-slate-500">WO</span>`;
+                document.getElementById('kpi-asset').innerHTML = data.kpi.asset.replace('/', '<span class="text-slate-400">/</span>');
+                document.getElementById('kpi-asset-sub').textContent = data.kpi.assetSub;
+
+                // Work Order List
+                const woContainer = document.getElementById('wo-list-container');
+                woContainer.innerHTML = '';
+                data.woList.forEach(wo => {
+                    let badgeClass = "bg-blue-50 text-blue-600 border-blue-100";
+                    if(wo.status === "Open") badgeClass = "bg-red-50 text-red-600 border-red-100";
+                    if(wo.status === "Overdue") badgeClass = "bg-orange-50 text-orange-600 border-orange-100";
+                    
+                    woContainer.innerHTML += `
+                        <div class="flex justify-between items-center p-3 md:p-4">
+                            <div>
+                                <p class="font-semibold text-xs md:text-sm text-slate-800">${wo.id}</p>
+                                <p class="text-[10px] md:text-xs text-slate-500">${wo.desc}</p>
+                            </div>
+                            <span class="px-2 md:px-2.5 py-1 text-[9px] md:text-[11px] font-medium ${badgeClass} border rounded-full">${wo.status}</span>
+                        </div>
+                    `;
+                });
+                document.getElementById('wo-perf-total').textContent = data.kpi.woSub.replace(' dari ', ' / ');
+                document.getElementById('wo-perf-sub').textContent = 'WO selesai · ' + data.kpi.wo;
+
+                // Reliability
+                document.getElementById('rel-avail').textContent = data.kpi.avail;
+                document.getElementById('rel-mtbf').textContent = data.kpi.avail === "99.1%" ? "950" : "720";
+                document.getElementById('rel-mttr').textContent = data.kpi.mttr.replace(' jam', '');
+                document.getElementById('rel-downtime').textContent = data.kpi.downtime.replace(' jam', '');
+
+                // Pending List
+                document.getElementById('pending-total').textContent = data.pending.total + ' pekerjaan';
+                const pendingContainer = document.getElementById('pending-list-container');
+                pendingContainer.innerHTML = '';
+                data.pending.items.forEach(item => {
+                    pendingContainer.innerHTML += `
+                        <div class="flex justify-between items-center p-3 md:p-4">
+                            <span class="text-xs md:text-sm font-medium text-slate-700">${item.label}</span>
+                            <span class="text-xs md:text-sm font-bold text-slate-800">${item.value}</span>
+                        </div>
+                    `;
+                });
+
+                // Komponen List
+                const kompContainer = document.getElementById('komponen-list-container');
+                kompContainer.innerHTML = '';
+                data.komponen.forEach(k => {
+                    const badgeClass = k.status === "Aman" ? "bg-green-50 text-green-600 border-green-100" : "bg-red-50 text-red-600 border-red-100";
+                    kompContainer.innerHTML += `
+                        <div class="flex justify-between items-center p-3 md:p-4">
+                            <div>
+                                <p class="font-semibold text-xs md:text-sm text-slate-800">${k.name}</p>
+                                <p class="text-[10px] md:text-xs text-slate-500 mt-1">Stok ${k.stock} · Min ${k.min}</p>
+                            </div>
+                            <span class="px-2 md:px-2.5 py-1 text-[9px] md:text-[11px] font-medium ${badgeClass} border rounded-md">${k.status}</span>
+                        </div>
+                    `;
+                });
+
+                // ML & RCM List
+                const mlContainer = document.getElementById('ml-list-container');
+                mlContainer.innerHTML = '';
+                data.ml.forEach(m => {
+                    let badgeClass = "bg-orange-50 text-orange-600 border-orange-100";
+                    if(m.risk === "High") badgeClass = "bg-red-50 text-red-600 border-red-100";
+                    if(m.risk === "Low") badgeClass = "bg-green-50 text-green-600 border-green-100";
+
+                    mlContainer.innerHTML += `
+                        <tr>
+                            <td class="p-3 md:p-4 text-xs md:text-sm font-medium text-slate-800">${m.equip}</td>
+                            <td class="p-3 md:p-4"><span class="px-2 md:px-2.5 py-1 text-[9px] md:text-[11px] font-medium ${badgeClass} border rounded-full">${m.risk}</span></td>
+                            <td class="p-3 md:p-4 text-xs md:text-sm text-slate-700">${m.rec}</td>
+                        </tr>
+                    `;
+                });
+            }
+
+            // Init default
+            renderData("Poliklinik");
+
+
+            // ==========================================
+            // 4. SIDEBAR LOGIC
+            // ==========================================
+            const sidebar        = document.getElementById('sidebar');
+            const toggleBtn      = document.getElementById('toggleSidebarBtn');
+            const toggleIcon     = document.getElementById('toggleIcon');
+            const overlay        = document.getElementById('sidebarOverlay');
+            const openMobileBtn  = document.getElementById('openMobileSidebar');
+            const closeMobileBtn = document.getElementById('closeMobileSidebar');
+
+            toggleBtn.addEventListener('click', function () {
+                sidebar.classList.toggle('collapsed');
+                toggleIcon.classList.toggle('rotate-180');
+            });
+
+            function openMobileSidebar() {
+                sidebar.classList.add('mobile-open');
+                overlay.classList.remove('hidden');
+            }
+            function closeMobileSidebar() {
+                sidebar.classList.remove('mobile-open');
+                overlay.classList.add('hidden');
+            }
+
+            openMobileBtn.addEventListener('click', openMobileSidebar);
+            closeMobileBtn.addEventListener('click', closeMobileSidebar);
+            overlay.addEventListener('click', closeMobileSidebar);
+
+            window.addEventListener('resize', function () {
+                if (window.innerWidth >= 1024) closeMobileSidebar(); // Tutup overlay jika resize ke desktop
+            });
+
+            document.querySelectorAll('.dropdown-toggle').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const group = btn.parentElement;
+                    const menu  = group.querySelector('.dropdown-menu');
+                    const icon  = btn.querySelector('.dropdown-icon');
+
+                    document.querySelectorAll('.dropdown-menu').forEach(function (m) {
+                        if (m !== menu) m.classList.add('hidden');
+                    });
+                    document.querySelectorAll('.dropdown-icon').forEach(function (i) {
+                        if (i !== icon) i.classList.remove('rotate-180');
+                    });
+
+                    menu.classList.toggle('hidden');
+                    icon.classList.toggle('rotate-180');
+                });
+            });
+
+
+            // ==========================================
+            // 5. TAB SYSTEM
+            // ==========================================
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+
+            tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    tabBtns.forEach(b => {
+                        b.classList.remove('active', 'text-orange-600', 'bg-white', 'border-orange-200');
+                        b.classList.add('text-slate-600', 'border-slate-200');
+                    });
+                    btn.classList.add('active');
+                    
+                    tabContents.forEach(content => content.classList.remove('active'));
+                    const targetId = btn.getAttribute('data-target');
+                    document.getElementById(targetId).classList.add('active');
+                });
+            });
+        });
+    </script>
 </body>
 </html>
